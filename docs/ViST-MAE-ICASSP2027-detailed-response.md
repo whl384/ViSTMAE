@@ -2,11 +2,17 @@
 
 Thank you for assessing the paper. We will revise the implementation details in Sections 3.2–3.4 and narrow the claims about reconstruction shortcuts, cross-channel contamination, and benchmark performance. The submitted manuscript is the reference configuration below. Follow-up tuning and diagnostic experiments are identified where they inform the response.
 
+## Supplementary files
+
+[Benchmark comparison (Word)](assets/ViST-MAE-benchmark-comparison.docx) · [SMD and SMAP ablations (Excel)](assets/ViST-MAE-SMD-SMAP-ablation.xlsx) · [Cross-channel interference figure (PDF)](assets/ViST-MAE-seed43-crosstalk-paper.pdf)
+
+The updated full-model benchmark reports the mean over five seeds (42–46). The ablation workbook labels the original Table 2 results and the individual follow-up settings, including the matched encoder comparison at seed 43. Inferred or unavailable values are flagged in the workbook.
+
 ## Reviewer 58F6
 
 ### Adaptive fusion weights
 
-Let $X^{\mathrm{tr}}\in\mathbb{R}^{L\times C}$ be the training matrix after channel filtering and replacement of missing values with zero. Write $x_i=(X^{\mathrm{tr}}_{1,i},\ldots,X^{\mathrm{tr}}_{L,i})$ for sensor $i$. We compute four statistics.
+Let $`X^{\mathrm{tr}}\in\mathbb{R}^{L\times C}`$ be the training matrix after channel filtering and replacement of missing values with zero. Write $`x_i=(X^{\mathrm{tr}}_{1,i},\ldots,X^{\mathrm{tr}}_{L,i})`$ for sensor $`i`$. We compute four statistics.
 
 $$
 \begin{aligned}
@@ -20,7 +26,7 @@ d &= \frac{1}{C}\sum_{i=1}^{C}\mathbf{1}[n_i\le 15],
 \end{aligned}
 $$
 
-Here, $\operatorname{corr}$ is Pearson correlation and $n_i$ is the number of distinct training values for sensor $i$. Undefined correlations contribute zero. We set $\rho_C=0$ when $C=1$ and $\rho_T=0.5$ when $\mathcal J$ is empty.
+Here, $`\operatorname{corr}`$ is Pearson correlation and $`n_i`$ is the number of distinct training values for sensor $`i`$. Undefined correlations contribute zero. We set $`\rho_C=0`$ when $`C=1`$ and $`\rho_T=0.5`$ when $`\mathcal J`$ is empty.
 
 The profiler maps these statistics to temporal, spatial, and visual responses. Within each piecewise rule, the first matching case applies.
 
@@ -52,7 +58,7 @@ r_V =
 \end{cases}
 $$
 
-With $r_\Sigma=r_T+r_S+r_V$, the fusion weights in Eq. (1) are
+With $`r_\Sigma=r_T+r_S+r_V`$, the fusion weights in Eq. (1) are
 
 $$
 (\alpha,\beta,\gamma)=
@@ -66,7 +72,7 @@ The three weights sum to one and multiply the temporal, spatial, and visual scor
 
 ### Imaging and channel order
 
-For a standardized window $X\in\mathbb{R}^{T\times C}$, sensor index is the row and time index is the column in the image. We first construct a single-channel map $G$ and then copy it to the three image channels.
+For a standardized window $`X\in\mathbb{R}^{T\times C}`$, sensor index is the row and time index is the column in the image. We first construct a single-channel map $`G`$ and then copy it to the three image channels.
 
 $$
 \begin{aligned}
@@ -102,14 +108,14 @@ For this fixed alternative layout, visual KL scoring retained comparable perform
 
 The reconstruction losses in Eq. (2) average squared error over the full window. In the legacy temporal decoder, masked patch positions are zero-filled before computing the loss. The spatial MSE uses all positions after restoration.
 
-Let $P$ be the temporal reconstruction and $Z$ the projected DINOv2 feature sequence. For each batch item and sensor, define $p=\operatorname{softmax}_t(\operatorname{clip}(P,-20,20))$ and $q=\operatorname{softmax}_t(\operatorname{clip}(Z,-20,20))$. The softmax runs along the time axis. With $\varepsilon=10^{-5}$, the implementation uses
+Let $`P`$ be the temporal reconstruction and $`Z`$ the projected DINOv2 feature sequence. For each batch item and sensor, define $`p=\operatorname{softmax}_t(\operatorname{clip}(P,-20,20))`$ and $`q=\operatorname{softmax}_t(\operatorname{clip}(Z,-20,20))`$. The softmax runs along the time axis. With $`\varepsilon=10^{-5}`$, the implementation uses
 
 $$
 D_\varepsilon(p,q)=\sum_{t=1}^{T}p_t
      \big[\log(p_t+\varepsilon)-\log(q_t+\varepsilon)\big].
 $$
 
-Let $\mathcal D(P,Z)$ be the mean of $D_\varepsilon(p,q)+D_\varepsilon(q,p)$ across the batch and sensors. For epoch $e$ starting at 1, set $w_e=\min(1,e/3)$ and $g_e(x)=0.10\,\operatorname{clip}(w_e x,-10,10)$. The KL terms in the two backward passes are
+Let $`\mathcal D(P,Z)`$ be the mean of $`D_\varepsilon(p,q)+D_\varepsilon(q,p)`$ across the batch and sensors. For epoch $`e`$ starting at 1, set $`w_e=\min(1,e/3)`$ and $`g_e(x)=0.10\,\operatorname{clip}(w_e x,-10,10)`$. The KL terms in the two backward passes are
 
 $$
 \begin{aligned}
@@ -118,7 +124,7 @@ $$
 \end{aligned}
 $$
 
-Here, $\operatorname{sg}$ stops gradients and $P'$ is a second masked temporal forward pass. The first backward pass also includes the temporal and spatial reconstruction losses. Minimizing the first KL term brings the visual projection closer to the fixed temporal reconstruction. Minimizing the second pushes the temporal reconstruction away from the fixed visual projection. Before the optimizer step, the implementation clips the gradient norm to 5.
+Here, $`\operatorname{sg}`$ stops gradients and $`P'`$ is a second masked temporal forward pass. The first backward pass also includes the temporal and spatial reconstruction losses. Minimizing the first KL term brings the visual projection closer to the fixed temporal reconstruction. Minimizing the second pushes the temporal reconstruction away from the fixed visual projection. Before the optimizer step, the implementation clips the gradient norm to 5.
 
 The motivation was to counter dependence on the same structure in the two representations. The divergence objective alone gives no guarantee about whether a particular anomaly is copied. In a PSM seed-42 control with the positive coefficient fixed at 0.025, adding negative KL of magnitude 0.10 increased the anomaly-specific visibility gain by 0.02017 (paired 95% interval 0.00894–0.03239) and the copy coefficient by 0.00988 (0.00744–0.01245). We will revise the shortcut-suppression claim accordingly. This is a follow-up diagnostic using the later PSM configuration.
 
@@ -135,13 +141,15 @@ In a parameter-matched seed-43 experiment, we replaced the separate encoders wit
 
 In a separate single-channel perturbation test, the mean increase in reconstruction MSE on unperturbed channels fell from 0.01118 to 0.00726 on SMAP, a 35.0% reduction. The paired difference was (-0.00392) with a 95% interval of [−0.00551, −0.00185]. On SMD the reduction was 3.7%, and its interval included zero. This experiment supplies the direct decoupling comparison requested. The original point-masking ablation tests a change in masking granularity, which leaves the separate question of random versus gradient-guided patch selection open.
 
+![Healthy-channel reconstruction error and paired effects for SMD and SMAP](assets/ViST-MAE-seed43-crosstalk-paper.png)
+
 On SMD, the full model has 24.86M parameters, including 2.81M trainable parameters and 22.06M frozen DINOv2 parameters. At batch size 4 on an RTX 4080 SUPER, median scoring latency was 4.145 ms per window with the visual scoring path and 1.696 ms per window with that path bypassed on the same checkpoint. The median paired overhead was 2.437 ms per window. This short-window measurement isolates the scoring-path cost. In the full SMD training run on an RTX 4090, the one-time training feature cache took 21.25 s.
 
 ## Reviewer 38D5
 
 ### Residuals, calibration, and inference
 
-At inference, both masks are disabled. Let $u$ index a length-224 window, $t$ denote the timestamp within that window, and $b\in\{T,S\}$ denote a reconstruction branch. For each $t$, sort the channel-wise squared residuals $(\widehat X^b_{u,t,i}-X_{u,t,i})^2$ in descending order as $e^b_{u,t,(1)},\ldots,e^b_{u,t,(C)}$. With $\eta$ the configured pooling coefficient,
+At inference, both masks are disabled. Let $`u`$ index a length-224 window, $`t`$ denote the timestamp within that window, and $`b\in\{T,S\}`$ denote a reconstruction branch. For each $`t`$, sort the channel-wise squared residuals $`(\widehat X^b_{u,t,i}-X_{u,t,i})^2`$ in descending order as $`e^b_{u,t,(1)},\ldots,e^b_{u,t,(C)}`$. With $`\eta`$ the configured pooling coefficient,
 
 $$
 R^b_{u,t}=
@@ -149,46 +157,40 @@ R^b_{u,t}=
 +\frac{1-\eta}{k_{\mathrm{context}}}\sum_{i=1}^{k_{\mathrm{context}}}e^b_{u,t,(i)}.
 $$
 
-Both $k$ values are capped by the channel count. For the visual stream, $p_{u,i,t}$ and $q_{u,i,t}$ are the temporal and visual distributions defined above with masks disabled. The pointwise score sums forward KL contributions over sensors.
+Both $`k`$ values are capped by the channel count. For the visual stream, $`p_{u,i,t}`$ and $`q_{u,i,t}`$ are the temporal and visual distributions defined above with masks disabled. The pointwise score sums forward KL contributions over sensors.
 
 $$
 R^V_{u,t}=\sum_{i=1}^{C}p_{u,i,t}
  \big[\log(p_{u,i,t}+\varepsilon)-\log(q_{u,i,t}+\varepsilon)\big].
 $$
 
-Let $a_u$ be the start of window $u$ and $\mathcal W(n)=\{u:0\le n-a_u<224\}$ the windows covering global timestamp $n$. Window starts are spaced by 16. For stream $b\in\{T,S,V\}$, let $\bar R^b_{u,t}$ denote its window score after the configured damping gate, if enabled. The aggregated score is
+Let $`a_u`$ be the start of window $`u`$ and $`\mathcal W(n)=\{u:0\le n-a_u<224\}`$ the windows covering global timestamp $`n`$. Window starts are spaced by 16. For stream $`b\in\{T,S,V\}`$, let $`\bar R^b_{u,t}`$ denote its window score after the configured damping gate, if enabled. The aggregated score is
 
 $$
 s_b(n)=\frac{1}{|\mathcal W(n)|}
        \sum_{u\in\mathcal W(n)} \bar R^b_{u,n-a_u}.
 $$
 
-For each positive-weight stream, write $s_n=s_b(n)$ and compute the median $m=\operatorname{median}_n s_n$ and median absolute deviation $a_s=\operatorname{median}_n |s_n-m|$. The pointwise transform uses these constants:
+Each active stream is calibrated independently using its unlabeled test-score sequence. All streams use the same calibration settings within each run. At timestamp n, a configured logarithmic transform compresses the raw score, and the resulting sequence is standardized.
 
 $$
-z_n=
+z_n=g(s_n),\qquad
+\widetilde{s}(n)=\frac{z_n-\mu_z}{\sigma_*}.
+$$
+
+In the standard transform, the score is clipped below at zero before applying `log1p`. When robust centering is enabled, the score is first centered by its median and scaled by MAD, then transformed using a signed logarithm. With near-zero MAD, the raw scores go directly to standardization. The exact transform and numerical thresholds are in [the calibration implementation](../utils/postprocess.py).
+
+The mean and standard deviation are computed over the transformed sequence for that stream. A nearly constant sequence uses a fixed denominator of one.
+
+$$
+\sigma_*=
 \begin{cases}
-\log(1+\max(s_n,0)) & \text{SMD, MSL, PSM},\\
-\operatorname{sgn}(s_n-m)\log\!\left(1+\dfrac{|s_n-m|}{a_s+10^{-5}}\right)
-     & \text{SMAP or SWaT, }a_s\ge 10^{-6},\\
-s_n & \text{SMAP or SWaT, }a_s<10^{-6}.
-\end{cases}
-$$
-
-We then standardize the transformed sequence.
-
-$$
-\begin{aligned}
-\widetilde s_b(n)&=\frac{z_n-\operatorname{mean}_n z_n}{\sigma_*},\\[3pt]
-\sigma_*&=
-\begin{cases}
-\operatorname{std}_n z_n & \operatorname{std}_n z_n\ge 10^{-8},\\
+\sigma_z & \sigma_z\ge 10^{-8},\\
 1 & \text{otherwise}.
 \end{cases}
-\end{aligned}
 $$
 
-The median, MAD, mean, and standard deviation are computed separately for each score stream. The rule and thresholds are shared within each dataset. If $\xi$ is the configured rectification ratio, define $h_\xi(z)=(1-\xi)z+\xi\max(z,0)$. Before the final baseline shift, smoothing, and rescaling, the fused score is
+If $`\xi`$ is the configured rectification ratio, define $`h_\xi(z)=(1-\xi)z+\xi\max(z,0)`$. Before the final baseline shift, smoothing, and rescaling, the fused score is
 
 $$
 s_{\mathrm{fused}}=\alpha\,h_\xi(\widetilde s_T)+
