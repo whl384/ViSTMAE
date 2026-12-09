@@ -125,8 +125,8 @@ $$
 \rho_T &= \frac{1}{|\mathcal J|}\sum_{i\in\mathcal J}
              \left|\operatorname{corr}(x_{i,1:L-1},x_{i,2:L})\right|,
    & \mathcal J &= \{i:\operatorname{std}(x_i)>10^{-4}\},\\
-d &= \frac{1}{C}\sum_{i=1}^{C}\mathbf 1[n_i\le 15],
-   & a &= \frac{1}{C}\sum_{i=1}^{C}\mathbf 1[n_i\le 3].
+d &= \frac{1}{C}\sum_{i=1}^{C}\mathbf{1}[n_i\le 15],
+   & a &= \frac{1}{C}\sum_{i=1}^{C}\mathbf{1}[n_i\le 3].
 \end{aligned}
 $$
 
@@ -176,7 +176,7 @@ The three weights sum to one and multiply the temporal, spatial, and visual scor
 
 #### Imaging and channel order
 
-For a standardized window $X\in\mathbb R^{T\times C}$, sensor index is the row and time index is the column in the image. We first construct a single-channel map $G$ and then copy it to the three image channels.
+For a standardized window $X\in\mathbb{R}^{T\times C}$, sensor index is the row and time index is the column in the image. We first construct a single-channel map $G$ and then copy it to the three image channels.
 
 $$
 \begin{aligned}
@@ -266,23 +266,33 @@ R^V_{u,t}=\sum_{i=1}^{C}p_{u,i,t}
  \big[\log(p_{u,i,t}+\varepsilon)-\log(q_{u,i,t}+\varepsilon)\big].
 $$
 
-The configured damping gate, when enabled, scales each window score before aggregation. At global timestamp $n$, the score for each stream is the arithmetic mean over the windows that cover it. Window starts are spaced by 16.
+Let $a_u$ be the start of window $u$ and $\mathcal W(n)=\{u:0\le n-a_u<224\}$ the windows covering global timestamp $n$. Window starts are spaced by 16. For stream $b\in\{T,S,V\}$, let $\bar R^b_{u,t}$ denote its window score after the configured damping gate, if enabled. The aggregated score is
 
-For each positive-weight stream, let $s$ denote its aggregated unlabeled test-score sequence. Define $m=\operatorname{median}(s)$ and $a_s=\operatorname{median}|s-m|$. The pointwise calibration followed by standardization is
+$$
+s_b(n)=\frac{1}{|\mathcal W(n)|}
+       \sum_{u\in\mathcal W(n)} \bar R^b_{u,n-a_u}.
+$$
+
+For each positive-weight stream, write $s_n=s_b(n)$ and compute the median $m=\operatorname{median}_n s_n$ and median absolute deviation $a_s=\operatorname{median}_n |s_n-m|$. The pointwise transform uses these constants:
+
+$$
+z_n=
+\begin{cases}
+\log(1+\max(s_n,0)) & \text{SMD, MSL, PSM},\\
+\operatorname{sgn}(s_n-m)\log\!\left(1+\dfrac{|s_n-m|}{a_s+10^{-5}}\right)
+     & \text{SMAP or SWaT, }a_s\ge 10^{-6},\\
+s_n & \text{SMAP or SWaT, }a_s<10^{-6}.
+\end{cases}
+$$
+
+We then standardize the transformed sequence.
 
 $$
 \begin{aligned}
-z(s) &=
+\widetilde s_b(n)&=\frac{z_n-\operatorname{mean}_n z_n}{\sigma_*},\\[3pt]
+\sigma_*&=
 \begin{cases}
-\log(1+\max(s,0)) & \text{SMD, MSL, PSM},\\
-\operatorname{sgn}(s-m)\log\!\left(1+\dfrac{|s-m|}{a_s+10^{-5}}\right)
-     & \text{SMAP or SWaT, }a_s\ge 10^{-6},\\
-s & \text{SMAP or SWaT, }a_s<10^{-6},
-\end{cases}\\[4pt]
-\widetilde s &= \dfrac{z-\operatorname{mean}(z)}{\sigma_*},
-& \sigma_*&=
-\begin{cases}
-\operatorname{std}(z)& \operatorname{std}(z)\ge 10^{-8},\\
+\operatorname{std}_n z_n & \operatorname{std}_n z_n\ge 10^{-8},\\
 1 & \text{otherwise}.
 \end{cases}
 \end{aligned}
