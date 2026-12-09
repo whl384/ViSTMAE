@@ -1,0 +1,82 @@
+{
+  "SMD": {
+    "file": "SMD-seed43.pt",
+    "seed": 43,
+    "sha256": "ff2bd8526e603b75cc8991a15e73e15c21d737f961d7d43373530e97bc41601d",
+    "test_metrics": {
+      "VUS_ROC": 0.8584955772839334,
+      "VUS_PR": 0.2556366275383613,
+      "standard_Best_F1": 0.29688292563200525
+    },
+    "parts": [
+      "SMD-seed43.pt.part01",
+      "SMD-seed43.pt.part02",
+      "SMD-seed43.pt.part03",
+      "SMD-seed43.pt.part04"
+    ]
+  },
+  "SMAP": {
+    "file": "SMAP-seed43.pt",
+    "seed": 43,
+    "sha256": "95f0ce1e03004fc1b81aa21bb1fff99c5e6c055ec441e396ca2e2d8f30762cfe",
+    "test_metrics": {
+      "VUS_ROC": 0.6178279966882377,
+      "VUS_PR": 0.17324777733478203,
+      "standard_Best_F1": 0.2801156505007186
+    },
+    "parts": [
+      "SMAP-seed43.pt.part01",
+      "SMAP-seed43.pt.part02",
+      "SMAP-seed43.pt.part03",
+      "SMAP-seed43.pt.part04"
+    ]
+  },
+  "MSL": {
+    "file": "MSL-seed43.pt",
+    "seed": 43,
+    "sha256": "af6c743c3f20f9adee24fe8d42816161ddfad8e2c4103155f284e5f219b89022",
+    "test_metrics": {
+      "VUS_ROC": 0.7235951465915266,
+      "VUS_PR": 0.21793774820912962,
+      "standard_Best_F1": 0.25000999720078376
+    },
+    "parts": [
+      "MSL-seed43.pt.part01",
+      "MSL-seed43.pt.part02",
+      "MSL-seed43.pt.part03",
+      "MSL-seed43.pt.part04"
+    ]
+  },
+  "SWaT": {
+    "file": "SWaT-seed43.pt",
+    "seed": 43,
+    "sha256": "9dad8d60b2c524ad04a6b2efac8c3be1941679ca921c094ccd8342b109ef0269",
+    "test_metrics": {
+      "VUS_ROC": 0.7208338823871574,
+      "VUS_PR": 0.4899321686287408,
+      "standard_Best_F1": 0.7514781439752105
+    },
+    "parts": [
+      "SWaT-seed43.pt.part01",
+      "SWaT-seed43.pt.part02",
+      "SWaT-seed43.pt.part03",
+      "SWaT-seed43.pt.part04"
+    ]
+  },
+  "PSM": {
+    "file": "PSM-seed43.pt",
+    "seed": 43,
+    "sha256": "bf3a2e3e805094fdbc00a69503d325ce2fc484e908d07c889d507db9c4ce4532",
+    "test_metrics": {
+      "VUS_ROC": 0.735211964571428,
+      "VUS_PR": 0.521136486692622,
+      "standard_Best_F1": 0.6105920680649417
+    },
+    "parts": [
+      "PSM-seed43.pt.part01",
+      "PSM-seed43.pt.part02",
+      "PSM-seed43.pt.part03",
+      "PSM-seed43.pt.part04"
+    ]
+  }
+}

@@ -5,7 +5,7 @@ Official PyTorch implementation of **"ViST-MAE: Decoupled Spatio-Temporal Masked
 ## ICASSP 2027 supplementary material
 
 - [Detailed author response and experiments](docs/ViST-MAE-ICASSP2027-detailed-response.md)
-- [Follow-up ViST-MAE configuration and results](reproducibility/README.md)
+- [Follow-up ViST-MAE configuration, results, and checkpoints](reproducibility/README.md)
 
 ---
 
