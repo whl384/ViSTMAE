@@ -6,24 +6,79 @@ Thank you for assessing the paper. We will revise the implementation details in 
 
 ### Adaptive fusion weights
 
-The profiler operates on the retained channels of the training split. Let (c) be the mean absolute Pearson correlation across distinct channel pairs, with undefined correlations treated as zero. Let (t) be the mean absolute lag-one autocorrelation over channels whose training standard deviation exceeds 0.0001. If no channels qualify, (t=0.5). Let (d) and (a) be the fractions of channels with at most 15 and 3 distinct values, respectively. For a single channel, c = 0.
+Let $X^{\mathrm{tr}}\in\mathbb{R}^{L\times C}$ be the training matrix after channel filtering and replacement of missing values with zero. Write $x_i=(X^{\mathrm{tr}}_{1,i},\ldots,X^{\mathrm{tr}}_{L,i})$ for sensor $i$. We compute four statistics.
 
-```text
-c = [2 / (C × (C − 1))] × Σ_{i<j} |corr(X_i, X_j)|
-t = (1 / |J|) × Σ_{i∈J} |corr(X_i[0:L−1], X_i[1:L])|
-d = (1 / C) × Σ_i 1[unique_count(X_i) ≤ 15]
-a = (1 / C) × Σ_i 1[unique_count(X_i) ≤ 3]
-```
+$$
+\begin{aligned}
+\rho_C &= \frac{2}{C(C-1)}\sum_{1\le i<j\le C}
+             \left|\operatorname{corr}(x_i,x_j)\right|,\\
+\rho_T &= \frac{1}{|\mathcal J|}\sum_{i\in\mathcal J}
+             \left|\operatorname{corr}(x_{i,1:L-1},x_{i,2:L})\right|,
+   & \mathcal J &= \{i:\operatorname{std}(x_i)>10^{-4}\},\\
+d &= \frac{1}{C}\sum_{i=1}^{C}\mathbf 1[n_i\le 15],
+   & a &= \frac{1}{C}\sum_{i=1}^{C}\mathbf 1[n_i\le 3].
+\end{aligned}
+$$
 
-Here, `C` is the number of retained channels, `L` is the length of the training split, and `J` contains the channels that meet the standard-deviation cutoff.
+Here, $\operatorname{corr}$ is Pearson correlation and $n_i$ is the number of distinct training values for sensor $i$. Undefined correlations contribute zero. We set $\rho_C=0$ when $C=1$ and $\rho_T=0.5$ when $\mathcal J$ is empty.
 
-The spatial response `r_S` is `(c − 0.25 + 0.10)(1 + 2a)` when `c ≥ 0.25`. Otherwise it is (0.12c/0.25) when there are at least 30 retained channels and `t ≥ 0.60`, and zero in the remaining case. The visual response `r_V` is `(d − 0.30 + 0.50) exp(−c/0.25)` when `c < 0.25` and `d ≥ 0.30`. Otherwise it is (0.70t) when `c < 0.25`, `t ≥ 0.60`, and there are at least 30 retained channels, and zero in the remaining case.
+The profiler maps these statistics to temporal, spatial, and visual responses. Within each piecewise rule, the first matching case applies.
 
-The temporal response `r_T` is (0.22t) when `c ≥ 0.25` and `a ≥ 0.20`, and (0.75t) when `c ≥ 0.25` and `a < 0.20`. For `c < 0.25`, it equals (t) when `t ≥ 0.60` and (0.50) otherwise. We divide each response by `r_T + r_S + r_V` to obtain (α, β, γ), with fallback (1, 0, 0) for a sum at most 0.000001. We will include the piecewise rules and their thresholds in Section 3.2.
+$$
+r_T =
+\begin{cases}
+0.22\rho_T & \rho_C\ge 0.25,\ a\ge 0.20,\\
+0.75\rho_T & \rho_C\ge 0.25,\ a<0.20,\\
+\rho_T & \rho_C<0.25,\ \rho_T\ge 0.60,\\
+0.50 & \text{otherwise}.
+\end{cases}
+$$
+
+$$
+r_S =
+\begin{cases}
+(\rho_C-0.25+0.10)(1+2a) & \rho_C\ge 0.25,\\
+0.12\rho_C/0.25 & \rho_C<0.25,\ C\ge 30,\ \rho_T\ge 0.60,\\
+0 & \text{otherwise}.
+\end{cases}
+$$
+
+$$
+r_V =
+\begin{cases}
+(d-0.30+0.50)\exp(-\rho_C/0.25) & \rho_C<0.25,\ d\ge 0.30,\\
+0.70\rho_T & \rho_C<0.25,\ C\ge 30,\ \rho_T\ge 0.60,\\
+0 & \text{otherwise}.
+\end{cases}
+$$
+
+With $r_\Sigma=r_T+r_S+r_V$, the fusion weights in Eq. (1) are
+
+$$
+(\alpha,\beta,\gamma)=
+\begin{cases}
+(r_T,r_S,r_V)/r_\Sigma & r_\Sigma>10^{-6},\\
+(1,0,0) & \text{otherwise}.
+\end{cases}
+$$
+
+The three weights sum to one and multiply the temporal, spatial, and visual scores, respectively. They are computed once from the training data.
 
 ### Imaging and channel order
 
-Each normalized time-by-channel window is transposed to channel-by-time order. We apply tanh with τ = 3, bilinearly resize the resulting scalar map to 518 × 518 with corner alignment disabled, and replicate it into three identical channels. Time runs along the horizontal axis and sensors along the vertical axis. Reordering the sensors preserves the time order of each signal while changing which sensors occupy neighboring rows. Thus the rendered input can retain within-sensor temporal structure, and its cross-channel patterns can change with the layout. When training and testing use the same layout, the trainable projector adapts to the features produced by the frozen DINOv2 backbone for that layout. This is a rationale for usefulness under consistent layouts. The tests below measure detection performance under one alternative fixed layout and under order changes introduced only at inference. On SMAP, we evaluated the same seed-43 checkpoint on 427,616 test points under three fixed test-time reorderings. Each ordering was applied to all three branches. The trained projection and fusion weights were kept fixed.
+For a standardized window $X\in\mathbb R^{T\times C}$, sensor index is the row and time index is the column in the image. We first construct a single-channel map $G$ and then copy it to the three image channels.
+
+$$
+\begin{aligned}
+G &= \operatorname{Resize}^{\mathrm{bilinear}}_{518\times518}
+            \left(\tanh(X^\top/3)\right),\\
+I_{h,w,k} &= G_{h,w},\qquad k\in\{1,2,3\}.
+\end{aligned}
+$$
+
+Bilinear interpolation uses corner alignment disabled. The implementation returns tensors in batch–channel–height–width order.
+
+Reordering the sensors preserves the time order of each signal while changing which sensors occupy neighboring rows. Thus the rendered input can retain within-sensor temporal structure, and its cross-channel patterns can change with the layout. When training and testing use the same layout, the trainable projector adapts to the features produced by the frozen DINOv2 backbone for that layout. This is a rationale for usefulness under consistent layouts. The tests below measure detection performance under one alternative fixed layout and under order changes introduced only at inference. On SMAP, we evaluated the same seed-43 checkpoint on 427,616 test points under three fixed test-time reorderings. Each ordering was applied to all three branches. The trained projection and fusion weights were kept fixed.
 
 | Sensor order | Mean DINOv2 cosine | Visual-score Spearman | Visual VUS-ROC | Fused VUS-ROC | Fused VUS-PR | Fused Best-F1 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -45,7 +100,25 @@ For this fixed alternative layout, visual KL scoring retained comparable perform
 
 ### Reconstruction and opposing KL gradients
 
-Equation (2) covers the full reconstruction window. In the legacy temporal decoder, the masked patch positions are zero-filled before the error is averaged over patches and channels. The spatial MSE likewise uses all positions after restoration. Equation (4) describes the opposing gradients. With the temporal reconstruction detached, the positive symmetric KL term trains the projection head to follow the temporal output. With the projected output detached, the negative term pushes the temporal branch away from that representation while reconstruction loss still constrains its output. Both nominal KL magnitudes are 0.10 in the submitted implementation, with a three-epoch ramp and clipping.
+The reconstruction losses in Eq. (2) average squared error over the full window. In the legacy temporal decoder, masked patch positions are zero-filled before computing the loss. The spatial MSE uses all positions after restoration.
+
+Let $P$ be the temporal reconstruction and $Z$ the projected DINOv2 feature sequence. For each batch item and sensor, define $p=\operatorname{softmax}_t(\operatorname{clip}(P,-20,20))$ and $q=\operatorname{softmax}_t(\operatorname{clip}(Z,-20,20))$. The softmax runs along the time axis. With $\varepsilon=10^{-5}$, the implementation uses
+
+$$
+D_\varepsilon(p,q)=\sum_{t=1}^{T}p_t
+     \big[\log(p_t+\varepsilon)-\log(q_t+\varepsilon)\big].
+$$
+
+Let $\mathcal D(P,Z)$ be the mean of $D_\varepsilon(p,q)+D_\varepsilon(q,p)$ across the batch and sensors. For epoch $e$ starting at 1, set $w_e=\min(1,e/3)$ and $g_e(x)=0.10\,\operatorname{clip}(w_e x,-10,10)$. The KL terms in the two backward passes are
+
+$$
+\begin{aligned}
+\mathcal L_{\mathrm{align}} &= g_e\big(\mathcal D(\operatorname{sg}(P),Z)\big),\\
+\mathcal L_{\mathrm{adv}} &= g_e\big(-\mathcal D(P',\operatorname{sg}(Z))\big).
+\end{aligned}
+$$
+
+Here, $\operatorname{sg}$ stops gradients and $P'$ is a second masked temporal forward pass. The first backward pass also includes the temporal and spatial reconstruction losses. Minimizing the first KL term brings the visual projection closer to the fixed temporal reconstruction. Minimizing the second pushes the temporal reconstruction away from the fixed visual projection. Before the optimizer step, the implementation clips the gradient norm to 5.
 
 The motivation was to counter dependence on the same structure in the two representations. The divergence objective alone gives no guarantee about whether a particular anomaly is copied. In a PSM seed-42 control with the positive coefficient fixed at 0.025, adding negative KL of magnitude 0.10 increased the anomaly-specific visibility gain by 0.02017 (paired 95% interval 0.00894–0.03239) and the copy coefficient by 0.00988 (0.00744–0.01245). We will revise the shortcut-suppression claim accordingly. This is a follow-up diagnostic using the later PSM configuration.
 
@@ -68,9 +141,52 @@ On SMD, the full model has 24.86M parameters, including 2.81M trainable paramete
 
 ### Residuals, calibration, and inference
 
-At inference, both masks are disabled. We score length-224 windows with stride 16 and average scores from all windows that cover each timestamp. Within a window we calculate squared residuals by channel and combine the mean of the largest `k_core` and `k_context` residuals using the configured pooling weight. The released implementation normalizes input channels using training means and standard deviations. Score calibration operates independently on each aggregated **unlabeled test-score stream** with positive fusion weight. The same dataset-level rule is applied to the temporal, spatial, and visual KL streams. For SMD, MSL, and PSM, the transformed score is `u = log1p(max(s, 0))`. For SMAP and SWaT, define `m = median(s)` and `MAD = median(abs(s - m))`. Then `u = sign(s - m) * log1p(abs(s - m) / (MAD + 1e-5))`. When `MAD < 1e-6`, use `u = s`. In all cases, standardize the transformed stream as `(u - mean(u)) / std(u)`, using 1 as the denominator when `std(u) < 1e-8`. These statistics are computed separately for each stream. The resulting calibrated scores are fused, smoothed, and rescaled.
+At inference, both masks are disabled. Let $u$ index a length-224 window, $t$ denote the timestamp within that window, and $b\in\{T,S\}$ denote a reconstruction branch. For each $t$, sort the channel-wise squared residuals $(\widehat X^b_{u,t,i}-X_{u,t,i})^2$ in descending order as $e^b_{u,t,(1)},\ldots,e^b_{u,t,(C)}$. With $\eta$ the configured pooling coefficient,
 
-We will also correct the discrepancy between Eqs. (3)–(4) and the released code. The training implementation applies softmax over time in each channel and averages the sum of the two KL directions across the batch and channels. At inference, it sums the forward KL contributions over channels to produce a timestamp score. Figure 1 will use `s_T`, `s_S`, and `s_KLD`, consistent with Eq. (1).
+$$
+R^b_{u,t}=
+\frac{\eta}{k_{\mathrm{core}}}\sum_{i=1}^{k_{\mathrm{core}}}e^b_{u,t,(i)}
++\frac{1-\eta}{k_{\mathrm{context}}}\sum_{i=1}^{k_{\mathrm{context}}}e^b_{u,t,(i)}.
+$$
+
+Both $k$ values are capped by the channel count. For the visual stream, $p_{u,i,t}$ and $q_{u,i,t}$ are the temporal and visual distributions defined above with masks disabled. The pointwise score sums forward KL contributions over sensors.
+
+$$
+R^V_{u,t}=\sum_{i=1}^{C}p_{u,i,t}
+ \big[\log(p_{u,i,t}+\varepsilon)-\log(q_{u,i,t}+\varepsilon)\big].
+$$
+
+The configured damping gate, when enabled, scales each window score before aggregation. At global timestamp $n$, the score for each stream is the arithmetic mean over the windows that cover it. Window starts are spaced by 16.
+
+For each positive-weight stream, let $s$ denote its aggregated unlabeled test-score sequence. Define $m=\operatorname{median}(s)$ and $a_s=\operatorname{median}|s-m|$. The pointwise calibration followed by standardization is
+
+$$
+\begin{aligned}
+z(s) &=
+\begin{cases}
+\log(1+\max(s,0)) & \text{SMD, MSL, PSM},\\
+\operatorname{sgn}(s-m)\log\!\left(1+\dfrac{|s-m|}{a_s+10^{-5}}\right)
+     & \text{SMAP or SWaT, }a_s\ge 10^{-6},\\
+s & \text{SMAP or SWaT, }a_s<10^{-6},
+\end{cases}\\[4pt]
+\widetilde s &= \dfrac{z-\operatorname{mean}(z)}{\sigma_*},
+& \sigma_*&=
+\begin{cases}
+\operatorname{std}(z)& \operatorname{std}(z)\ge 10^{-8},\\
+1 & \text{otherwise}.
+\end{cases}
+\end{aligned}
+$$
+
+The median, MAD, mean, and standard deviation are computed separately for each score stream. The rule and thresholds are shared within each dataset. If $\xi$ is the configured rectification ratio, define $h_\xi(z)=(1-\xi)z+\xi\max(z,0)$. Before the final baseline shift, smoothing, and rescaling, the fused score is
+
+$$
+s_{\mathrm{fused}}=\alpha\,h_\xi(\widetilde s_T)+
+                   \beta\,h_\xi(\widetilde s_S)+
+                   \gamma\,\widetilde s_V.
+$$
+
+Input standardization is a separate step that uses training-set means and standard deviations. Figure 1 will use the same score notation as Eq. (1).
 
 ### Baseline coverage and hyperparameter selection
 
