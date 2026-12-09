@@ -1,0 +1,44 @@
+{
+  "SMD": {
+    "epochs": 10,
+    "schedule_epochs": 10,
+    "patch": 8,
+    "negative_kl": 0.025,
+    "fusion": "full",
+    "positive_kl": 0.1
+  },
+  "SMAP": {
+    "epochs": 10,
+    "schedule_epochs": 10,
+    "patch": 8,
+    "negative_kl": 0.025,
+    "fusion": "full",
+    "positive_kl": 0.025
+  },
+  "MSL": {
+    "epochs": 10,
+    "schedule_epochs": 10,
+    "patch": 8,
+    "negative_kl": 0.1,
+    "fusion": "percentile",
+    "temporal_bias": 0.02,
+    "min_penalty": 0.4,
+    "positive_kl": 0.025
+  },
+  "SWaT": {
+    "epochs": 10,
+    "schedule_epochs": 10,
+    "patch": 8,
+    "negative_kl": 0.05,
+    "fusion": "full",
+    "positive_kl": 0.05
+  },
+  "PSM": {
+    "epochs": 10,
+    "schedule_epochs": 10,
+    "patch": 8,
+    "negative_kl": 0.1,
+    "fusion": "full",
+    "positive_kl": 0.025
+  }
+}
