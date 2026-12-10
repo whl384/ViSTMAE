@@ -111,16 +111,16 @@ python run.py --dataset PSM --device cuda:0 --seeds 42 43 44 45 46
 ```
 
 
-### Run the follow-up benchmark settings
+### Run the updated model
 
-`run.py` uses the original submission settings by default. To train with the settings used for the updated benchmark table, select the follow-up preset. For example, from the repository root:
+`run.py` defaults to the model and scoring settings used for the updated benchmark. It uses the original decoder with the KL settings and fusion rules recorded for each dataset. The original submission settings are available with `--preset original`.
 
 ```bash
-XFORMERS_DISABLED=1 python run.py --preset follow-up --dataset SMD --device cuda:0 \
+XFORMERS_DISABLED=1 python run.py --dataset SMD --device cuda:0 \
   --seeds 42 43 44 45 46 --output-dir results/follow-up-smd
 ```
 
-Use a new output directory for a fresh run. To resume, use the same command with `--resume`. The follow-up preset uses the existing benchmark runner with the published dataset-specific settings. See the [reproducibility notes](reproducibility/README.md) for how these settings were selected.
+Use a new output directory for a fresh run. To resume, use the same command with `--resume`. If `--output-dir` is omitted, the updated runner writes to `results/follow-up-<dataset>`. Use `--data-root` to point to another dataset directory. Invalid training arrays fail before model fitting. See the [reproducibility notes](reproducibility/README.md) for how these settings were selected.
 
 ---
 

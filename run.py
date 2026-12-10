@@ -228,8 +228,8 @@ if __name__ == '__main__':
     parser.add_argument("--device", type=str, default="cuda:0")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44, 45, 46])
     parser.add_argument(
-        "--preset", choices=("original", "follow-up"), default="original",
-        help="Use the original settings or the published follow-up benchmark settings.",
+        "--preset", choices=("original", "follow-up"), default="follow-up",
+        help="Use the updated benchmark settings (default) or the original submission settings.",
     )
     parser.add_argument("--data-root", type=os.path.abspath, help="Dataset root for the follow-up preset.")
     parser.add_argument("--output-dir", type=os.path.abspath, help="Output directory for the follow-up preset.")
@@ -238,7 +238,9 @@ if __name__ == '__main__':
 
     if args.preset == "follow-up":
         if args.output_dir is None:
-            parser.error("--preset follow-up requires --output-dir")
+            args.output_dir = os.path.join(PROJECT_DIR, "results", f"follow-up-{args.dataset.lower()}")
+        if not args.resume and os.path.exists(args.output_dir):
+            parser.error("output directory already exists; use --resume or choose a new --output-dir")
         raise SystemExit(run_follow_up(args))
     if args.data_root or args.output_dir or args.resume:
         parser.error("--data-root, --output-dir, and --resume require --preset follow-up")
