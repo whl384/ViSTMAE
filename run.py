@@ -1,5 +1,6 @@
 import os
 import sys
+import subprocess
 import random
 import warnings
 import argparse
@@ -195,12 +196,52 @@ def run_trial(base_seed, all_data_tensor, test_data, true_labels_raw, CHANNELS, 
     }
 
 
+def run_follow_up(args):
+    """Run the published follow-up settings through the existing benchmark runner."""
+    bundle = os.path.join(PROJECT_DIR, "reproducibility")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = (
+        os.pathsep.join([PROJECT_DIR, env["PYTHONPATH"]])
+        if env.get("PYTHONPATH")
+        else PROJECT_DIR
+    )
+    command = [
+        sys.executable,
+        "-u",
+        os.path.join(bundle, "run_tuned_decoder_pair.py"),
+        "--legacy-only",
+        "--presets", os.path.join(bundle, "selected_presets.json"),
+        "--datasets", args.dataset,
+        "--device", args.device,
+        "--seeds", *map(str, args.seeds),
+        "--data-root", args.data_root or os.path.join(PROJECT_DIR, "dataset"),
+        "--output-dir", args.output_dir,
+    ]
+    if args.resume:
+        command.append("--resume")
+    return subprocess.run(command, cwd=PROJECT_DIR, env=env).returncode
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="ViST-MAE Autonomous Continuous Physical Profiler & Engine")
     parser.add_argument("--dataset", type=str, default="SMD", choices=["SWaT", "SMAP", "MSL", "SMD", "PSM"])
     parser.add_argument("--device", type=str, default="cuda:0")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44, 45, 46])
+    parser.add_argument(
+        "--preset", choices=("original", "follow-up"), default="original",
+        help="Use the original settings or the published follow-up benchmark settings.",
+    )
+    parser.add_argument("--data-root", type=os.path.abspath, help="Dataset root for the follow-up preset.")
+    parser.add_argument("--output-dir", type=os.path.abspath, help="Output directory for the follow-up preset.")
+    parser.add_argument("--resume", action="store_true", help="Resume a follow-up run in its output directory.")
     args = parser.parse_args()
+
+    if args.preset == "follow-up":
+        if args.output_dir is None:
+            parser.error("--preset follow-up requires --output-dir")
+        raise SystemExit(run_follow_up(args))
+    if args.data_root or args.output_dir or args.resume:
+        parser.error("--data-root, --output-dir, and --resume require --preset follow-up")
 
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
 
