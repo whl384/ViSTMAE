@@ -265,7 +265,7 @@ The motivation was to counter dependence on the same structure in the two repres
 
 #### Decoupling and computational cost
 
-In a parameter-matched seed-43 experiment, we replaced the separate encoders with a shared encoder and evaluated on the unchanged benchmark test inputs.
+**Detection on the original test data.** We compared the decoupled encoders with a parameter-matched shared encoder on the same unperturbed SMD and SMAP test splits (seed 43).
 
 | Dataset | Encoder | VUS-ROC | VUS-PR | Standard Best-F1 |
 |---|---|---:|---:|---:|
@@ -274,11 +274,13 @@ In a parameter-matched seed-43 experiment, we replaced the separate encoders wit
 | SMAP | Shared | 0.56392 | 0.15520 | 0.24766 |
 | SMAP | Decoupled | 0.61783 | 0.17325 | 0.28012 |
 
-In a separate single-channel perturbation test, the mean increase in reconstruction MSE on unperturbed channels fell from 0.01118 to 0.00726 on SMAP, a 35.0% reduction. The paired difference was (-0.00392) with a 95% interval of [−0.00551, −0.00185]. On SMD the reduction was 3.7%, and its interval included zero. This experiment supplies the direct decoupling comparison requested. The original point-masking ablation tests a change in masking granularity, which leaves the separate question of random versus gradient-guided patch selection open.
+All three detection metrics improved with decoupling in this comparison. The largest VUS-ROC gain was on SMAP, from **0.56392 to 0.61783**.
+
+**Cross-channel interference.** We perturbed one sensor at a time and measured the increase in reconstruction MSE on the sensors left untouched. On SMAP, this extra error fell from 0.01118 to 0.00726 with decoupling (**35.0% lower**). The paired difference was −0.00392 with a 95% interval of [−0.00551, −0.00185]. SMD showed a 3.7% reduction, with an interval that included zero. These intervals describe the perturbation test at seed 43.
 
 ![Healthy-channel reconstruction error and paired effects for SMD and SMAP](docs/assets/ViST-MAE-seed43-crosstalk-paper.png)
 
-On SMD, the full model has 24.86M parameters, including 2.81M trainable parameters and 22.06M frozen DINOv2 parameters. At batch size 4 on an RTX 4080 SUPER, median scoring latency was 4.145 ms per window with the visual scoring path and 1.696 ms per window with that path bypassed on the same checkpoint. The median paired overhead was 2.437 ms per window. This short-window measurement isolates the scoring-path cost. In the full SMD training run on an RTX 4090, the one-time training feature cache took 21.25 s.
+**Computational cost on SMD.** The full model has 24.86M parameters, including 2.81M trainable parameters and 22.06M frozen DINOv2 parameters. At batch size 4 on an RTX 4080 SUPER, median scoring latency was 4.145 ms per window with the visual scoring path and 1.696 ms per window with that path bypassed on the same checkpoint. The median paired overhead was 2.437 ms per window. This short-window measurement isolates the scoring-path cost. In the full SMD training run on an RTX 4090, the one-time training feature cache took 21.25 s.
 
 ### Reviewer 38D5
 
