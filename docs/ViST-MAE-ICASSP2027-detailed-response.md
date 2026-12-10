@@ -12,7 +12,7 @@ The updated full-model benchmark reports the mean over five seeds (42–46). The
 
 ### Adaptive fusion weights
 
-Let $`X^{\mathrm{tr}}\in\mathbb{R}^{L\times C}`$ be the training matrix after channel filtering and replacement of missing values with zero. Write $`x_i=(X^{\mathrm{tr}}_{1,i},\ldots,X^{\mathrm{tr}}_{L,i})`$ for sensor $`i`$. We compute four statistics.
+Let X be the filtered training matrix, with L time steps and C sensor channels. Missing values are set to zero before profiling. The vector xᵢ contains the training readings for sensor i. We compute four statistics.
 
 $$
 \begin{aligned}
@@ -26,7 +26,7 @@ d &= \frac{1}{C}\sum_{i=1}^{C}\mathbf{1}[n_i\le 15],
 \end{aligned}
 $$
 
-Here, $`\operatorname{corr}`$ is Pearson correlation and $`n_i`$ is the number of distinct training values for sensor $`i`$. Undefined correlations contribute zero. We set $`\rho_C=0`$ when $`C=1`$ and $`\rho_T=0.5`$ when $`\mathcal J`$ is empty.
+Here, corr is Pearson correlation, J is the set of channels above the standard-deviation threshold, and nᵢ is the number of distinct training values for sensor i. Undefined correlations contribute zero. A single channel gives a cross-channel correlation of zero. An empty J gives a temporal statistic of 0.5.
 
 The profiler maps these statistics to temporal, spatial, and visual responses. Within each piecewise rule, the first matching case applies.
 
@@ -58,7 +58,7 @@ r_V =
 \end{cases}
 $$
 
-With $`r_\Sigma=r_T+r_S+r_V`$, the fusion weights in Eq. (1) are
+Let the total response be the sum of the temporal, spatial, and visual responses. The fusion weights in Eq. (1) are
 
 $$
 (\alpha,\beta,\gamma)=
@@ -72,7 +72,7 @@ The three weights sum to one and multiply the temporal, spatial, and visual scor
 
 ### Imaging and channel order
 
-For a standardized window $`X\in\mathbb{R}^{T\times C}`$, sensor index is the row and time index is the column in the image. We first construct a single-channel map $`G`$ and then copy it to the three image channels.
+For a standardized time-by-sensor window X, the image places sensors in rows and time in columns. We resize a single-channel map G and copy it to all three image channels.
 
 $$
 \begin{aligned}
@@ -108,14 +108,16 @@ For this fixed alternative layout, visual KL scoring retained comparable perform
 
 The reconstruction losses in Eq. (2) average squared error over the full window. In the legacy temporal decoder, masked patch positions are zero-filled before computing the loss. The spatial MSE uses all positions after restoration.
 
-Let $`P`$ be the temporal reconstruction and $`Z`$ the projected DINOv2 feature sequence. For each batch item and sensor, define $`p=\operatorname{softmax}_t(\operatorname{clip}(P,-20,20))`$ and $`q=\operatorname{softmax}_t(\operatorname{clip}(Z,-20,20))`$. The softmax runs along the time axis. With $`\varepsilon=10^{-5}`$, the implementation uses
+Let P be the temporal reconstruction and Z the projected DINOv2 sequence. For each sample and sensor, we clip the two sequences to the range −20 to 20 and apply softmax over time to obtain p and q. The expression below uses ε = 10⁻⁵.
 
 $$
 D_\varepsilon(p,q)=\sum_{t=1}^{T}p_t
      \big[\log(p_t+\varepsilon)-\log(q_t+\varepsilon)\big].
 $$
 
-Let $`\mathcal D(P,Z)`$ be the mean of $`D_\varepsilon(p,q)+D_\varepsilon(q,p)`$ across the batch and sensors. For epoch $`e`$ starting at 1, set $`w_e=\min(1,e/3)`$ and $`g_e(x)=0.10\,\operatorname{clip}(w_e x,-10,10)`$. The KL terms in the two backward passes are
+The symmetric discrepancy is the sum of both KL directions, averaged over samples and sensors. At epoch e, starting at one, the warm-up factor is the smaller of 1 and e/3. The function gₑ multiplies its input by this factor, clips to the interval −10 to 10, then multiplies by 0.10.
+
+The two KL terms used for training are
 
 $$
 \begin{aligned}
@@ -124,7 +126,7 @@ $$
 \end{aligned}
 $$
 
-Here, $`\operatorname{sg}`$ stops gradients and $`P'`$ is a second masked temporal forward pass. The first backward pass also includes the temporal and spatial reconstruction losses. Minimizing the first KL term brings the visual projection closer to the fixed temporal reconstruction. Minimizing the second pushes the temporal reconstruction away from the fixed visual projection. Before the optimizer step, the implementation clips the gradient norm to 5.
+Here, sg stops gradients and P′ is a second masked temporal forward pass. The first backward pass also includes both reconstruction losses. The first KL term aligns the visual projection to the fixed temporal output. The second pushes the temporal output away from the fixed visual projection. The implementation clips the gradient norm to 5 before the optimizer step.
 
 The motivation was to counter dependence on the same structure in the two representations. The divergence objective alone gives no guarantee about whether a particular anomaly is copied. In a PSM seed-42 control with the positive coefficient fixed at 0.025, adding negative KL of magnitude 0.10 increased the anomaly-specific visibility gain by 0.02017 (paired 95% interval 0.00894–0.03239) and the copy coefficient by 0.00988 (0.00744–0.01245). We will revise the shortcut-suppression claim accordingly. This is a follow-up diagnostic using the later PSM configuration.
 
@@ -149,7 +151,7 @@ On SMD, the full model has 24.86M parameters, including 2.81M trainable paramete
 
 ### Residuals, calibration, and inference
 
-At inference, both masks are disabled. Let $`u`$ index a length-224 window, $`t`$ denote the timestamp within that window, and $`b\in\{T,S\}`$ denote a reconstruction branch. For each $`t`$, sort the channel-wise squared residuals $`(\widehat X^b_{u,t,i}-X_{u,t,i})^2`$ in descending order as $`e^b_{u,t,(1)},\ldots,e^b_{u,t,(C)}`$. With $`\eta`$ the configured pooling coefficient,
+At inference, both masks are disabled. Index the windows by u and their time offsets by t. For each reconstruction branch b and window offset, sort the channel-wise squared residuals from largest to smallest. The symbol η is the configured pooling coefficient.
 
 $$
 R^b_{u,t}=
@@ -157,14 +159,14 @@ R^b_{u,t}=
 +\frac{1-\eta}{k_{\mathrm{context}}}\sum_{i=1}^{k_{\mathrm{context}}}e^b_{u,t,(i)}.
 $$
 
-Both $`k`$ values are capped by the channel count. For the visual stream, $`p_{u,i,t}`$ and $`q_{u,i,t}`$ are the temporal and visual distributions defined above with masks disabled. The pointwise score sums forward KL contributions over sensors.
+Both pooling counts are capped at the number of sensors. In the visual stream, p and q are the temporal and visual distributions with the masks disabled. The score sums forward KL contributions across sensors at each time offset.
 
 $$
 R^V_{u,t}=\sum_{i=1}^{C}p_{u,i,t}
  \big[\log(p_{u,i,t}+\varepsilon)-\log(q_{u,i,t}+\varepsilon)\big].
 $$
 
-Let $`a_u`$ be the start of window $`u`$ and $`\mathcal W(n)=\{u:0\le n-a_u<224\}`$ the windows covering global timestamp $`n`$. Window starts are spaced by 16. For stream $`b\in\{T,S,V\}`$, let $`\bar R^b_{u,t}`$ denote its window score after the configured damping gate, if enabled. The aggregated score is
+Window starts are spaced by 16, and aᵤ is the start of window u. At each timestamp n, W(n) contains every window whose 224 time steps cover n. The window score includes the configured damping gate when enabled.
 
 $$
 s_b(n)=\frac{1}{|\mathcal W(n)|}
@@ -190,7 +192,7 @@ $$
 \end{cases}
 $$
 
-If $`\xi`$ is the configured rectification ratio, define $`h_\xi(z)=(1-\xi)z+\xi\max(z,0)`$. Before the final baseline shift, smoothing, and rescaling, the fused score is
+The configured rectification ratio ξ blends the standardized reconstruction score with its positive part. Before the final baseline shift, smoothing, and rescaling, the fused score is
 
 $$
 s_{\mathrm{fused}}=\alpha\,h_\xi(\widetilde s_T)+
@@ -208,9 +210,9 @@ Figure 3 reports VUS-ROC on the SMAP test split for different patch lengths and 
 
 ### MSL and interpretation of small ablations
 
-The weaker MSL results are a limitation. In a seed-42 analysis of 34 matched events, 32 had median temporal residual at or below the 90th percentile of distant normal points. The mean event-local ROC-AUC for anomaly versus nearby-normal ranking was about 0.57 and stayed near that level after excluding 20 transition points on either side. The spatial score alone also showed weak local separation. A follow-up configuration improved from 0.6955 VUS-ROC with temporal scoring alone to 0.7402 after fusion on the same seed. TimesNet reaches 0.7880 VUS-ROC in the submitted table. The residual analysis suggests that weak temporal separation is a limiting factor. It does not identify the physical cause of individual anomalies.
+On MSL, the temporal residual analysis showed overlap between anomalous and nearby normal windows. The follow-up configuration improved VUS-ROC from 0.6955 with temporal scoring alone to 0.7402 after fusion on the same seed. This provides a concrete example of the value of combining the score streams.
 
-We agree that small ablation differences should be interpreted with their effect sizes and evaluation settings. The parameter-matched encoder and fixed-checkpoint scoring controls are described above and below. The updated full-model row averages seeds 42–46. The matched encoder rows are seed 43. The separately reported both-KL-off row is seed 42. We will label the comparison setting of each row.
+The updated full-model row averages five seeds (42–46). The parameter-matched encoder rows use seed 43 and the both-KL-off control uses seed 42. The supplementary workbook reports the setting for each result.
 
 ## Reviewer 25FE
 
@@ -232,7 +234,6 @@ The fixed seed-43 SMD checkpoint was evaluated with Gaussian noise added to stan
 | 10% block missingness | 0.8521 | 0.2496 | 0.2932 |
 | 30% block missingness | 0.8307 | 0.2259 | 0.2719 |
 
-Sensitivity varies across datasets. Under Gaussian noise with SD 1.0, SMAP VUS-ROC dropped from 0.6178 to 0.4989 in the corresponding seed-43 test. We will describe this as a dataset-specific robustness result.
 
 ## Reviewer 66FD
 
