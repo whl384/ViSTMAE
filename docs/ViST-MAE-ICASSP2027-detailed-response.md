@@ -84,25 +84,50 @@ $$
 
 Bilinear interpolation uses corner alignment disabled. The implementation returns tensors in batch–channel–height–width order.
 
-Reordering the sensors preserves the time order of each signal while changing which sensors occupy neighboring rows. Thus the rendered input can retain within-sensor temporal structure, and its cross-channel patterns can change with the layout. When training and testing use the same layout, the trainable projector adapts to the features produced by the frozen DINOv2 backbone for that layout. This is a rationale for usefulness under consistent layouts. The tests below measure detection performance under one alternative fixed layout and under order changes introduced only at inference. On SMAP, we evaluated the same seed-43 checkpoint on 427,616 test points under three fixed test-time reorderings. Each ordering was applied to all three branches. The trained projection and fusion weights were kept fixed.
+Reordering sensors changes which rows are adjacent in the image while preserving each sensor's time order. A fixed layout gives the trainable projection head a consistent arrangement of frozen DINOv2 features.
 
-| Sensor order | Mean DINOv2 cosine | Visual-score Spearman | Visual VUS-ROC | Fused VUS-ROC | Fused VUS-PR | Fused Best-F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Original | 1.0000 | 1.0000 | 0.5991 | 0.6178 | 0.1732 | 0.2801 |
-| Reversed | 0.9692 | 0.6126 | 0.5611 | 0.4785 | 0.1268 | 0.2365 |
-| Permutation 1 | 0.9235 | 0.5655 | 0.5653 | 0.5069 | 0.1381 | 0.2392 |
-| Permutation 2 | 0.9434 | 0.4609 | 0.5525 | 0.4679 | 0.1258 | 0.2345 |
+**Training and testing with the same channel order.** We trained one SMAP model in the original order and another in one fixed alternative order. Each model used its training order in all three streams at test time. Both runs used seed 43 and 10 epochs, and both were evaluated on the same 427,616 test timestamps.
 
-Encoder features remained broadly similar in cosine distance, while visual-score rankings and fused detection performance changed substantially. The visual-only score is the KL discrepancy against the temporal reconstruction, so its changes can reflect either representation. The measured drops support keeping sensor order consistent between training and deployment. A second experiment compared two SMAP models trained and evaluated with consistent channel layouts. We used training seed 43, 10 epochs, and one fixed alternative permutation (permutation seed 2026), applied to all three streams during both training and testing. Both models were evaluated on the same 427,616 labeled test timestamps.
+| Score and metric | Original order | Fixed alternative |
+|:--|--:|--:|
+| Visual KL · VUS-ROC | 0.59915 | 0.59617 |
+| Visual KL · VUS-PR | 0.15853 | 0.15752 |
+| Visual KL · Best-F1 | 0.25081 | 0.25026 |
+| Full fusion · VUS-ROC | 0.61802 | 0.61977 |
+| Full fusion · VUS-PR | 0.17330 | 0.17727 |
+| Full fusion · Best-F1 | 0.27953 | 0.28115 |
 
-| Train and test channel order | Score | VUS-ROC | VUS-PR | Standard Best-F1 |
-|---|---|---:|---:|---:|
-| Original | Visual KL | 0.59915 | 0.15853 | 0.25081 |
-| Fixed alternative | Visual KL | 0.59617 | 0.15752 | 0.25026 |
-| Original | Full fusion | 0.61802 | 0.17330 | 0.27953 |
-| Fixed alternative | Full fusion | 0.61977 | 0.17727 | 0.28115 |
+Visual KL performance was comparable across these two fixed layouts. The three full-fusion metrics were slightly higher under the tested alternative layout.
 
-For this fixed alternative layout, visual KL scoring retained comparable performance and full-fusion performance improved slightly. The result is specific to one permutation and one training seed.
+<details>
+<summary>Additional check: changing channel order only at test time</summary>
+
+In this separate check, we kept the original-order SMAP seed-43 checkpoint, projection head, and fusion weights fixed. We changed only the test inputs, applying each ordering to all three streams. The resulting performance drops show the sensitivity of this checkpoint to a change in the input layout after training.
+
+| Test order | Visual VUS-ROC | Fused VUS-ROC |
+|:--|--:|--:|
+| Original | 0.5991 | 0.6178 |
+| Reversed | 0.5611 | 0.4785 |
+| Permutation 1 | 0.5653 | 0.5069 |
+| Permutation 2 | 0.5525 | 0.4679 |
+
+| Test order | Fused VUS-PR | Fused Best-F1 |
+|:--|--:|--:|
+| Original | 0.1732 | 0.2801 |
+| Reversed | 0.1268 | 0.2365 |
+| Permutation 1 | 0.1381 | 0.2392 |
+| Permutation 2 | 0.1258 | 0.2345 |
+
+| Test order | DINOv2 cosine similarity | Visual-score rank correlation |
+|:--|--:|--:|
+| Original | 1.0000 | 1.0000 |
+| Reversed | 0.9692 | 0.6126 |
+| Permutation 1 | 0.9235 | 0.5655 |
+| Permutation 2 | 0.9434 | 0.4609 |
+
+The cosine similarity compares frozen features with the original order. Rank correlation is Spearman correlation between visual KL scores under the two orders.
+
+</details>
 
 ### Reconstruction and opposing KL gradients
 
