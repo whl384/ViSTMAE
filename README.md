@@ -110,6 +110,18 @@ python run.py --dataset MSL --device cuda:0 --seeds 42 43 44 45 46
 python run.py --dataset PSM --device cuda:0 --seeds 42 43 44 45 46
 ```
 
+
+### Run the follow-up benchmark settings
+
+`run.py` uses the original submission settings by default. To train with the settings used for the updated benchmark table, select the follow-up preset. For example, from the repository root:
+
+```bash
+XFORMERS_DISABLED=1 python run.py --preset follow-up --dataset SMD --device cuda:0 \
+  --seeds 42 43 44 45 46 --output-dir results/follow-up-smd
+```
+
+Use a new output directory for a fresh run. To resume, use the same command with `--resume`. The follow-up preset uses the existing benchmark runner with the published dataset-specific settings. See the [reproducibility notes](reproducibility/README.md) for how these settings were selected.
+
 ---
 
 ## Detailed replies to reviewers
