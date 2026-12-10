@@ -17,10 +17,10 @@ Let X be the filtered training matrix, with L time steps and C sensor channels. 
 $$
 \begin{aligned}
 \rho_C &= \frac{2}{C(C-1)}\sum_{1\le i<j\le C}
-             \left|\operatorname{corr}(x_i,x_j)\right|,\\
+             \left|\mathrm{corr}(x_i,x_j)\right|,\\
 \rho_T &= \frac{1}{|\mathcal J|}\sum_{i\in\mathcal J}
-             \left|\operatorname{corr}(x_{i,1:L-1},x_{i,2:L})\right|,
-   & \mathcal J &= \{i:\operatorname{std}(x_i)>10^{-4}\},\\
+             \left|\mathrm{corr}(x_{i,1:L-1},x_{i,2:L})\right|,
+   & \mathcal J &= \{i:\mathrm{std}(x_i)>10^{-4}\},\\
 d &= \frac{1}{C}\sum_{i=1}^{C}\mathbf{1}[n_i\le 15],
    & a &= \frac{1}{C}\sum_{i=1}^{C}\mathbf{1}[n_i\le 3].
 \end{aligned}
@@ -76,7 +76,7 @@ For a standardized time-by-sensor window X, the image places sensors in rows and
 
 $$
 \begin{aligned}
-G &= \operatorname{Resize}^{\mathrm{bilinear}}_{518\times518}
+G &= \mathrm{Resize}^{\mathrm{bilinear}}_{518\times518}
             \left(\tanh(X^\top/3)\right),\\
 I_{h,w,k} &= G_{h,w},\qquad k\in\{1,2,3\}.
 \end{aligned}
@@ -121,8 +121,8 @@ The two KL terms used for training are
 
 $$
 \begin{aligned}
-\mathcal L_{\mathrm{align}} &= g_e\big(\mathcal D(\operatorname{sg}(P),Z)\big),\\
-\mathcal L_{\mathrm{adv}} &= g_e\big(-\mathcal D(P',\operatorname{sg}(Z))\big).
+\mathcal L_{\mathrm{align}} &= g_e\big(\mathcal D(\mathrm{sg}(P),Z)\big),\\
+\mathcal L_{\mathrm{adv}} &= g_e\big(-\mathcal D(P',\mathrm{sg}(Z))\big).
 \end{aligned}
 $$
 
