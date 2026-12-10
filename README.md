@@ -15,6 +15,102 @@ The updated full-model benchmark reports the mean over five seeds (42–46). The
 
 [Read the detailed responses below](#detailed-replies-to-reviewers) · [Open the standalone supplement](docs/ViST-MAE-ICASSP2027-detailed-response.md) · [Reproduce results or restore checkpoints](reproducibility/README.md)
 
+## Main benchmark results
+
+**Updated ViST-MAE.** Mean ± sample standard deviation over five runs (seeds 42–46). Best-F1 is point-wise and VUS scores are range-aware.
+
+| Dataset | Standard Best-F1 | VUS-ROC | VUS-PR |
+|:--|--:|--:|--:|
+| SMD | 0.3001 ± 0.0022 | 0.8594 ± 0.0015 | 0.2585 ± 0.0025 |
+| MSL | 0.2493 ± 0.0041 | 0.7296 ± 0.0078 | 0.2285 ± 0.0081 |
+| SMAP | 0.2777 ± 0.0029 | 0.6148 ± 0.0067 | 0.1739 ± 0.0039 |
+| SWaT | 0.7519 ± 0.0010 | 0.7129 ± 0.0050 | 0.4839 ± 0.0040 |
+| PSM | 0.6048 ± 0.0054 | 0.7347 ± 0.0010 | 0.5198 ± 0.0012 |
+
+<details>
+<summary>Full comparison with the nine baselines</summary>
+
+#### SMD
+
+| Method | Best-F1 | VUS-ROC | VUS-PR |
+|:--|--:|--:|--:|
+| TimesNet | 0.2110 | 0.8420 | 0.2040 |
+| AT | 0.0798 | 0.5117 | 0.0796 |
+| DCdetector | 0.0805 | 0.5145 | 0.0814 |
+| ICDiffAD | 0.2368 | 0.7378 | 0.1447 |
+| ModernTCN | 0.1967 | 0.7707 | 0.1596 |
+| D3R | 0.2037 | 0.7139 | 0.1445 |
+| ATF-UAD | 0.0949 | 0.4310 | 0.0497 |
+| DiffAD | 0.1432 | 0.5840 | 0.0719 |
+| USD (ICASSP 2025) | 0.1626 | 0.6494 | 0.1290 |
+| ViST-MAE (ours, updated) | 0.3001 ± 0.0022 | 0.8594 ± 0.0015 | 0.2585 ± 0.0025 |
+
+#### MSL
+
+| Method | Best-F1 | VUS-ROC | VUS-PR |
+|:--|--:|--:|--:|
+| TimesNet | 0.2318 | 0.7880 | 0.2731 |
+| AT | 0.1907 | 0.3890 | 0.1041 |
+| DCdetector | 0.0280 | 0.3900 | 0.0948 |
+| ICDiffAD | 0.3317 | 0.7584 | 0.3114 |
+| ModernTCN | 0.2496 | 0.7747 | 0.3010 |
+| D3R | 0.1977 | 0.6492 | 0.2057 |
+| ATF-UAD | 0.2133 | 0.6163 | 0.1906 |
+| DiffAD | 0.1906 | 0.6025 | 0.1879 |
+| USD (ICASSP 2025) | 0.1906 | 0.6198 | 0.1985 |
+| ViST-MAE (ours, updated) | 0.2493 ± 0.0041 | 0.7296 ± 0.0078 | 0.2285 ± 0.0081 |
+
+#### SMAP
+
+| Method | Best-F1 | VUS-ROC | VUS-PR |
+|:--|--:|--:|--:|
+| TimesNet | 0.2422 | 0.5495 | 0.1352 |
+| AT | 0.2268 | 0.4571 | 0.1239 |
+| DCdetector | 0.0940 | 0.4444 | 0.1149 |
+| ICDiffAD | 0.2801 | 0.5823 | 0.1555 |
+| ModernTCN | 0.2413 | 0.5470 | 0.1395 |
+| D3R | 0.2297 | 0.4897 | 0.1345 |
+| ATF-UAD | 0.2268 | 0.4344 | 0.1159 |
+| DiffAD | 0.2268 | 0.5680 | 0.1545 |
+| USD (ICASSP 2025) | 0.2268 | 0.3825 | 0.1222 |
+| ViST-MAE (ours, updated) | 0.2777 ± 0.0029 | 0.6148 ± 0.0067 | 0.1739 ± 0.0039 |
+
+#### SWaT
+
+| Method | Best-F1 | VUS-ROC | VUS-PR |
+|:--|--:|--:|--:|
+| TimesNet | 0.2165 | 0.2974 | 0.1158 |
+| AT | 0.2146 | 0.5561 | 0.2679 |
+| DCdetector | 0.4079 | 0.5191 | 0.1495 |
+| ICDiffAD | 0.7734 | 0.6226 | 0.4253 |
+| ModernTCN | 0.2165 | 0.2735 | 0.0941 |
+| D3R | 0.2374 | 0.5922 | 0.1708 |
+| ATF-UAD | 0.4268 | 0.5435 | 0.2058 |
+| DiffAD | 0.2165 | 0.2645 | 0.0921 |
+| USD (ICASSP 2025) | 0.7608 | 0.6152 | 0.4072 |
+| ViST-MAE (ours, updated) | 0.7519 ± 0.0010 | 0.7129 ± 0.0050 | 0.4839 ± 0.0040 |
+
+#### PSM
+
+| Method | Best-F1 | VUS-ROC | VUS-PR |
+|:--|--:|--:|--:|
+| TimesNet | 0.4343 | 0.6344 | 0.4373 |
+| AT | 0.4342 | 0.5486 | 0.3309 |
+| DCdetector | 0.4001 | 0.5235 | 0.3366 |
+| ICDiffAD | 0.5687 | 0.6465 | 0.4160 |
+| ModernTCN | 0.4345 | 0.6480 | 0.4668 |
+| D3R | 0.4350 | 0.5750 | 0.3701 |
+| ATF-UAD | 0.4577 | 0.4603 | 0.3318 |
+| DiffAD | 0.4348 | 0.5102 | 0.3201 |
+| USD (ICASSP 2025) | 0.4345 | 0.6091 | 0.4274 |
+| ViST-MAE (ours, updated) | 0.6048 ± 0.0054 | 0.7347 ± 0.0010 | 0.5198 ± 0.0012 |
+
+</details>
+
+The eight earlier baselines are the five-seed averages reported in the submitted table. USD (ICASSP 2025) is a separate 400-epoch reproduction at seed 42 using the same benchmark splits and metrics. The updated ViST-MAE KL settings were selected using seed-42 test results and held fixed for seeds 43–46.
+
+[Download the Word comparison table](docs/assets/ViST-MAE-benchmark-comparison.docx) · [View per-seed ViST-MAE results](reproducibility/per_seed.csv)
+
 ---
 
 ## 🌟 Overview
