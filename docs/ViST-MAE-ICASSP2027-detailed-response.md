@@ -272,6 +272,36 @@ On SMAP at seed 42, the full KL run improved fused VUS-ROC by 0.04189 over both 
 
 ## Reviewer 4B2A
 
+### Component ablation summary on SMAP and SMD
+
+The tables below summarize the supplied module-removal results. The full model is the final mean over five seeds (42–46). The vision-prior row comes from the submitted Table 2. The workbook gives the reporting settings for each comparison. The KL-off and earlier shared-encoder results are recorded at seed 42.
+
+**SMAP**
+
+| Configuration | VUS-ROC | VUS-PR | Standard Best-F1 |
+|:--|--:|--:|--:|
+| **Full ViST-MAE** | 0.6148 | 0.1739 | 0.2777 |
+| Without spatial topology | 0.555 | 0.160 | 0.252 |
+| Without temporal dynamics | 0.548 | 0.157 | 0.243 |
+| Without vision prior | 0.4979 | 0.1315 | 0.2323 |
+| Without KL | 0.562 | 0.172 | 0.249 |
+| Shared encoder | 0.542 | 0.147 | 0.251 |
+
+**SMD**
+
+| Configuration | VUS-ROC | VUS-PR | Standard Best-F1 |
+|:--|--:|--:|--:|
+| **Full ViST-MAE** | 0.8594 | 0.2585 | 0.3001 |
+| Without spatial topology | 0.847 | 0.245 | 0.291† |
+| Without temporal dynamics | 0.844 | 0.233 | — |
+| Without vision prior | 0.8202 | 0.2103 | 0.2480 |
+| Without KL | 0.856 | 0.253 | 0.299 |
+| Shared encoder | 0.852 | 0.251 | 0.296 |
+
+On SMAP, the full-model row is higher on all three metrics than each listed variant. These differences summarize the results as reported. The matched encoder and checkpoint controls below provide the paired comparisons.
+
+† The SMD Best-F1 value of 0.291 is supplied with an inferred column assignment. The dash marks an unavailable result. [Download the ablation workbook](assets/ViST-MAE-SMD-SMAP-ablation.xlsx).
+
 ### Separating the visual score, the backbone, and the architecture
 
 The original removal of the complete visual branch changes training and inference together. We separated these effects in follow-up controls. At seed 43, removing only the visual score at inference reduced VUS-ROC from 0.8585 to 0.8329 on SMD and from 0.6178 to 0.5031 on SMAP. A frozen random-backbone control yielded similar results on SMD and slightly higher scores on SMAP than the frozen pretrained backbone. The visual score contributes in these two comparisons. The backbone control leaves the incremental benefit of pretraining unestablished. Together with the matched encoder comparison and the KL-only controls, these results support a narrower account of the components’ contributions than wholesale branch removal alone.
